@@ -1,0 +1,38 @@
+/* Глобальные стили приложения */
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  font-family: "Georgia", serif;
+  background: #faf6ef;
+}
+
+/* Подсветка рамки полей при фокусе */
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: #7c2d3a;
+}
+
+/* Анимация всплывающего окна формы */
+.modal-in {
+  animation: slideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes slideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+/* Лёгкое поднятие карточки гостя при наведении */
+.guest-card {
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.guest-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(124, 45, 58, 0.12);
+}
