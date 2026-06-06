@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { supabase } from "./supabaseClient.js";
 import { t } from "./texts.js";
 import Login from "./Login.jsx";
-import WeddingGuests from "./WeddingGuests.jsx";
+import App from "./App.jsx";
 
 // ============================================================
 //  ПРИВРАТНИК (обёртка авторизации)
@@ -37,8 +37,8 @@ export default function AuthGate() {
     return <div style={loadingStyle}>{t.loading}</div>;
   }
 
-  // Не вошёл → экран входа. Вошёл → приложение.
-  return session ? <WeddingGuests /> : <Login />;
+  // Не вошёл → экран входа. Вошёл → приложение с вкладками.
+  return session ? <App /> : <Login />;
 }
 
 const loadingStyle = {

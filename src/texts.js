@@ -63,4 +63,8 @@ export const t = {
   loginError: "אימייל או סיסמה שגויים",
   logout: "יציאה",
   loading: "טוען...",
+  tabGuests: "אורחים",
+  tabTables: "שולחנות",
+  tablesSoon: "אזור השולחנות — בקרוב",
+  tablesSoonHint: "כאן ננהל את סידור ההושבה לפי שולחנות",
 };
