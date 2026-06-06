@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import { t } from "./texts.js";
 import { GROUP_KINDS, buildGroupName } from "./groups.js";
 import { supabase } from "./supabaseClient.js";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 
 /* Пустая форма — начальное состояние полей */
 const emptyForm = {
@@ -253,60 +253,115 @@ export default function WeddingGuests() {
   const rsvpIcon = (r) =>
     ({ pending: "⏳", coming: "✓", not_coming: "✕" }[r]);
 
-  /* Экспорт в Excel. Выгружает ТЕКУЩИЙ отфильтрованный список
-     (visibleGuests) + строку итогов внизу. */
-  const handleExport = () => {
-    // 1) Превращаем каждого гостя в строку таблицы (объект колонка→значение)
-    const rows = visibleGuests.map((g) => ({
-      [t.colLastName]: g.last_name,
-      [t.colFirstName]: g.guest_name_1,
-      [t.colLastName2]: g.last_name_2 || "",
-      [t.colFirstName2]: g.guest_name_2 || "",
-      [t.colPhone]: g.phone,
-      [t.colEmail]: g.email || "",
-      [t.colSide]: sideLabel(g.side),
-      [t.colCategory]: catLabel(g.category),
-      [t.colGroup]: buildGroupName(g.side, g.group_kind),
-      [t.colAdults]: Number(g.adults || 0),
-      [t.colChildren]: Number(g.children || 0),
-      [t.colTotal]: Number(g.adults || 0) + Number(g.children || 0),
-      [t.colStatus]: rsvpLabel(g.rsvp_status),
-      [t.colTable]: g.table_number || "",
-      [t.colNotes]: g.notes || "",
-    }));
+  /* Экспорт в Excel через ExcelJS. Выгружает ТЕКУЩИЙ отфильтрованный
+     список + строку итогов. С форматированием и RTL (справа налево). */
+  const handleExport = async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("אורחים", {
+      // views с rightToLeft: лист откроется справа налево (для иврита)
+      views: [{ rightToLeft: true }],
+    });
 
-    // 2) Считаем итоги по тому, что выгружаем
+    // Заголовки колонок + ширина. key — внутреннее имя для заполнения.
+    ws.columns = [
+      { header: t.colLastName,  key: "last_name",   width: 16 },
+      { header: t.colFirstName, key: "first_name",  width: 14 },
+      { header: t.colLastName2, key: "last_name_2", width: 14 },
+      { header: t.colFirstName2,key: "first_name_2",width: 14 },
+      { header: t.colPhone,     key: "phone",       width: 16 },
+      { header: t.colEmail,     key: "email",       width: 20 },
+      { header: t.colSide,      key: "side",        width: 10 },
+      { header: t.colCategory,  key: "category",    width: 10 },
+      { header: t.colGroup,     key: "group",       width: 18 },
+      { header: t.colAdults,    key: "adults",      width: 10 },
+      { header: t.colChildren,  key: "children",    width: 8 },
+      { header: t.colTotal,     key: "total",       width: 8 },
+      { header: t.colStatus,    key: "status",      width: 12 },
+      { header: t.colTable,     key: "table",       width: 8 },
+      { header: t.colNotes,     key: "notes",       width: 20 },
+    ];
+
+    // Заполняем строки гостями
+    visibleGuests.forEach((g) => {
+      ws.addRow({
+        last_name: g.last_name,
+        first_name: g.guest_name_1,
+        last_name_2: g.last_name_2 || "",
+        first_name_2: g.guest_name_2 || "",
+        phone: g.phone,
+        email: g.email || "",
+        side: sideLabel(g.side),
+        category: catLabel(g.category),
+        group: buildGroupName(g.side, g.group_kind),
+        adults: Number(g.adults || 0),
+        children: Number(g.children || 0),
+        total: Number(g.adults || 0) + Number(g.children || 0),
+        status: rsvpLabel(g.rsvp_status),
+        table: g.table_number || "",
+        notes: g.notes || "",
+      });
+    });
+
+    // Итоги
     const sumAdults = visibleGuests.reduce((s, g) => s + Number(g.adults || 0), 0);
     const sumChildren = visibleGuests.reduce((s, g) => s + Number(g.children || 0), 0);
     const sumComing = visibleGuests
       .filter((g) => g.rsvp_status === "coming")
       .reduce((s, g) => s + Number(g.adults || 0) + Number(g.children || 0), 0);
 
-    // 3) Пустая строка-разделитель + строка итогов
-    rows.push({});
-    rows.push({
-      [t.colLastName]: t.totalRow,
-      [t.colAdults]: sumAdults,
-      [t.colChildren]: sumChildren,
-      [t.colTotal]: sumAdults + sumChildren,
-      [t.colStatus]: `${t.comingRow}: ${sumComing}`,
+    ws.addRow({}); // пустая строка-разделитель
+    const totalRow = ws.addRow({
+      last_name: t.totalRow,
+      adults: sumAdults,
+      children: sumChildren,
+      total: sumAdults + sumChildren,
+      status: `${t.comingRow}: ${sumComing}`,
     });
 
-    // 4) Создаём лист и книгу Excel, направление RTL
-    const ws = XLSX.utils.json_to_sheet(rows);
-    ws["!sheetViews"] = [{ RTL: true }]; // лист справа налево (для иврита)
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "אורחים");
+    // --- ФОРМАТИРОВАНИЕ ---
+    const WINE = "FF7C2D3A";  // винный (формат ARGB: FF + hex без #)
+    const GOLD = "FFF3EDE2";  // светло-золотой фон строки итогов
 
-    // 5) Скачиваем файл. Имя с датой, чтобы версии не путались.
-    // Собираем имя файла из активных фильтров, чтобы по имени было
-    // понятно, что внутри. Часть добавляется только если фильтр активен.
+    // Шапка: винный фон, белый жирный текст, по центру
+    const headerRow = ws.getRow(1);
+    headerRow.eachCell((cell) => {
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: WINE } };
+      cell.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 12 };
+      cell.alignment = { horizontal: "center", vertical: "middle" };
+      cell.border = thinBorder();
+    });
+    headerRow.height = 22;
+
+    // Рамки у всех ячеек с данными
+    for (let r = 2; r <= visibleGuests.length + 1; r++) {
+      ws.getRow(r).eachCell((cell) => { cell.border = thinBorder(); });
+    }
+
+    // Строка итогов: золотой фон, жирный текст
+    totalRow.eachCell((cell) => {
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GOLD } };
+      cell.font = { bold: true, color: { argb: WINE } };
+      cell.border = thinBorder();
+    });
+
+    // --- СКАЧИВАНИЕ ---
+    // Имя файла из активных фильтров
     const parts = ["wedding-guests"];
-    if (sideFilter !== "all") parts.push(sideFilter);     // bride / groom / common
-    if (statusFilter !== "all") parts.push(statusFilter); // coming / pending / not_coming
-    const today = new Date().toISOString().slice(0, 10);
-    parts.push(today);
-    XLSX.writeFile(wb, `${parts.join("-")}.xlsx`);
+    if (sideFilter !== "all") parts.push(sideFilter);
+    if (statusFilter !== "all") parts.push(statusFilter);
+    parts.push(new Date().toISOString().slice(0, 10));
+
+    // ExcelJS создаёт файл в памяти (buffer), мы превращаем его в скачивание
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${parts.join("-")}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url); // освобождаем память
   };
   /* Форматируем ISO-дату в короткое "15.08". Если даты нет — пусто. */
   const formatDate = (iso) => {
@@ -638,6 +693,12 @@ export default function WeddingGuests() {
       )}
     </div>
   );
+}
+
+/* Тонкая серая рамка для ячеек Excel (со всех сторон) */
+function thinBorder() {
+  const side = { style: "thin", color: { argb: "FFD9CFC0" } };
+  return { top: side, left: side, bottom: side, right: side };
 }
 
 /* Маленький компонент-обёртка для поля формы (подпись + содержимое) */
