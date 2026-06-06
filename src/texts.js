@@ -56,4 +56,11 @@ export const t = {
   quickStatus: "סימון:",
   choose: "— בחר/י —",
   fillSideGroup: "נא לבחור צד וקבוצה",
+  loginTitle: "כניסה למערכת",
+  loginEmail: "אימייל",
+  loginPassword: "סיסמה",
+  loginButton: "כניסה",
+  loginError: "אימייל או סיסמה שגויים",
+  logout: "יציאה",
+  loading: "טוען...",
 };

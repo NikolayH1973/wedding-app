@@ -130,6 +130,11 @@ export default function WeddingGuests() {
     setShowForm(true);
   };
 
+  /* Выход из аккаунта. После выхода AuthGate сам покажет экран входа. */
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+  };
+
   /* Открыть форму для РЕДАКТИРОВАНИЯ существующего гостя.
      Загружаем его данные в форму и запоминаем его id. */
   const openEdit = (guest) => {
@@ -269,6 +274,7 @@ export default function WeddingGuests() {
 
       {/* ШАПКА */}
       <header style={S.header}>
+        <button style={S.logoutBtn} onClick={handleLogout}>{t.logout}</button>
         <div style={S.ring}>◇</div>
         <h1 style={S.title}>{t.appTitle}</h1>
         <p style={S.subtitle}>{t.appSubtitle}</p>
@@ -589,7 +595,13 @@ const S = {
     fontFamily: "'Georgia', serif", maxWidth: 480, margin: "0 auto",
     padding: "0 16px 40px", boxSizing: "border-box",
   },
-  header: { textAlign: "center", padding: "32px 0 20px" },
+  header: { textAlign: "center", padding: "32px 0 20px", position: "relative" },
+  logoutBtn: {
+    position: "absolute", top: 16, insetInlineStart: 0,
+    background: "none", border: "1px solid #e3d9c8", borderRadius: 10,
+    color: "#8a7a66", fontSize: 13, padding: "6px 12px", cursor: "pointer",
+    fontFamily: "inherit",
+  },
   ring: { fontSize: 32, color: GOLD, marginBottom: 4 },
   title: { fontSize: 30, margin: 0, color: WINE, letterSpacing: 0.5, fontWeight: 700 },
   subtitle: { margin: "4px 0 0", color: "#9a8b7a", fontSize: 15, fontStyle: "italic" },
