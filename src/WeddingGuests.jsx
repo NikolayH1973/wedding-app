@@ -299,8 +299,14 @@ export default function WeddingGuests() {
     XLSX.utils.book_append_sheet(wb, ws, "אורחים");
 
     // 5) Скачиваем файл. Имя с датой, чтобы версии не путались.
+    // Собираем имя файла из активных фильтров, чтобы по имени было
+    // понятно, что внутри. Часть добавляется только если фильтр активен.
+    const parts = ["wedding-guests"];
+    if (sideFilter !== "all") parts.push(sideFilter);     // bride / groom / common
+    if (statusFilter !== "all") parts.push(statusFilter); // coming / pending / not_coming
     const today = new Date().toISOString().slice(0, 10);
-    XLSX.writeFile(wb, `wedding-guests-${today}.xlsx`);
+    parts.push(today);
+    XLSX.writeFile(wb, `${parts.join("-")}.xlsx`);
   };
   /* Форматируем ISO-дату в короткое "15.08". Если даты нет — пусто. */
   const formatDate = (iso) => {
