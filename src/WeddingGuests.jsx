@@ -36,6 +36,8 @@ export default function WeddingGuests() {
   const [search, setSearch] = useState("");
   // Фильтр по стороне
   const [sideFilter, setSideFilter] = useState("all");
+  // Фильтр по статусу ответа (all / coming / pending / not_coming)
+  const [statusFilter, setStatusFilter] = useState("all");
   // ID гостя, которого редактируем (null = создаём нового)
   const [editingId, setEditingId] = useState(null);
   // Идёт ли сейчас загрузка из базы
@@ -233,11 +235,12 @@ export default function WeddingGuests() {
   const visibleGuests = useMemo(() => {
     return guests.filter((g) => {
       const matchSide = sideFilter === "all" || g.side === sideFilter;
+      const matchStatus = statusFilter === "all" || g.rsvp_status === statusFilter;
       const haystack = `${g.last_name} ${g.last_name_2 || ""} ${g.guest_name_1} ${g.guest_name_2}`.toLowerCase();
       const matchSearch = haystack.includes(search.toLowerCase());
-      return matchSide && matchSearch;
+      return matchSide && matchStatus && matchSearch;
     });
-  }, [guests, search, sideFilter]);
+  }, [guests, search, sideFilter, statusFilter]);
 
   /* Хелперы для отображения значений на русском */
   const sideLabel = (s) =>
@@ -296,17 +299,33 @@ export default function WeddingGuests() {
         </div>
       </div>
 
-      {/* СЧЁТЧИКИ — строка 2: статусы подтверждения */}
+      {/* СЧЁТЧИКИ — строка 2: статусы (кликабельные = фильтр).
+          Клик переключает фильтр, повторный клик по активному — сбрасывает. */}
       <div style={S.statsRow}>
-        <div style={{ ...S.statCard, ...S.statCardComing }}>
+        <div
+          onClick={() => setStatusFilter(statusFilter === "coming" ? "all" : "coming")}
+          style={{
+            ...S.statCard, ...S.statCardClickable, ...S.statCardComing,
+            ...(statusFilter === "coming" ? S.statCardSelected : {}),
+          }}>
           <div style={S.statNum}>{stats.coming}</div>
           <div style={S.statLabel}>{t.comingCount}</div>
         </div>
-        <div style={S.statCard}>
+        <div
+          onClick={() => setStatusFilter(statusFilter === "pending" ? "all" : "pending")}
+          style={{
+            ...S.statCard, ...S.statCardClickable,
+            ...(statusFilter === "pending" ? S.statCardSelectedPending : {}),
+          }}>
           <div style={S.statNum}>{stats.pending}</div>
           <div style={S.statLabel}>{t.pendingCount}</div>
         </div>
-        <div style={S.statCard}>
+        <div
+          onClick={() => setStatusFilter(statusFilter === "not_coming" ? "all" : "not_coming")}
+          style={{
+            ...S.statCard, ...S.statCardClickable,
+            ...(statusFilter === "not_coming" ? S.statCardSelectedNot : {}),
+          }}>
           <div style={S.statNum}>{stats.notComing}</div>
           <div style={S.statLabel}>{t.rsvpNotComing}</div>
         </div>
@@ -614,6 +633,16 @@ const S = {
   },
   statCardAccent: { background: WINE, color: "#fff", border: "none" },
   statCardComing: { background: "#2d7a4b", color: "#fff", border: "none" },
+  statCardClickable: { cursor: "pointer", transition: "transform 0.1s, box-shadow 0.15s" },
+  statCardSelected: {
+    boxShadow: "0 0 0 3px #1a5d36", transform: "translateY(-2px)",
+  },
+  statCardSelectedPending: {
+    background: "#f3ede2", boxShadow: "0 0 0 3px #c9a24b", transform: "translateY(-2px)",
+  },
+  statCardSelectedNot: {
+    background: "#fbeaea", boxShadow: "0 0 0 3px #b23b3b", transform: "translateY(-2px)",
+  },
   statNum: { fontSize: 26, fontWeight: 700, lineHeight: 1 },
   statLabel: { fontSize: 11, marginTop: 4, opacity: 0.8 },
 
