@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import { t } from "./texts.js";
 import { GROUP_KINDS, buildGroupName } from "./groups.js";
 import { supabase } from "./supabaseClient.js";
+import * as XLSX from "xlsx";
 
 /* Пустая форма — начальное состояние полей */
 const emptyForm = {
@@ -251,6 +252,56 @@ export default function WeddingGuests() {
     ({ pending: t.rsvpPending, coming: t.rsvpComing, not_coming: t.rsvpNotComing }[r]);
   const rsvpIcon = (r) =>
     ({ pending: "⏳", coming: "✓", not_coming: "✕" }[r]);
+
+  /* Экспорт в Excel. Выгружает ТЕКУЩИЙ отфильтрованный список
+     (visibleGuests) + строку итогов внизу. */
+  const handleExport = () => {
+    // 1) Превращаем каждого гостя в строку таблицы (объект колонка→значение)
+    const rows = visibleGuests.map((g) => ({
+      [t.colLastName]: g.last_name,
+      [t.colFirstName]: g.guest_name_1,
+      [t.colLastName2]: g.last_name_2 || "",
+      [t.colFirstName2]: g.guest_name_2 || "",
+      [t.colPhone]: g.phone,
+      [t.colEmail]: g.email || "",
+      [t.colSide]: sideLabel(g.side),
+      [t.colCategory]: catLabel(g.category),
+      [t.colGroup]: buildGroupName(g.side, g.group_kind),
+      [t.colAdults]: Number(g.adults || 0),
+      [t.colChildren]: Number(g.children || 0),
+      [t.colTotal]: Number(g.adults || 0) + Number(g.children || 0),
+      [t.colStatus]: rsvpLabel(g.rsvp_status),
+      [t.colTable]: g.table_number || "",
+      [t.colNotes]: g.notes || "",
+    }));
+
+    // 2) Считаем итоги по тому, что выгружаем
+    const sumAdults = visibleGuests.reduce((s, g) => s + Number(g.adults || 0), 0);
+    const sumChildren = visibleGuests.reduce((s, g) => s + Number(g.children || 0), 0);
+    const sumComing = visibleGuests
+      .filter((g) => g.rsvp_status === "coming")
+      .reduce((s, g) => s + Number(g.adults || 0) + Number(g.children || 0), 0);
+
+    // 3) Пустая строка-разделитель + строка итогов
+    rows.push({});
+    rows.push({
+      [t.colLastName]: t.totalRow,
+      [t.colAdults]: sumAdults,
+      [t.colChildren]: sumChildren,
+      [t.colTotal]: sumAdults + sumChildren,
+      [t.colStatus]: `${t.comingRow}: ${sumComing}`,
+    });
+
+    // 4) Создаём лист и книгу Excel, направление RTL
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws["!sheetViews"] = [{ RTL: true }]; // лист справа налево (для иврита)
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "אורחים");
+
+    // 5) Скачиваем файл. Имя с датой, чтобы версии не путались.
+    const today = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(wb, `wedding-guests-${today}.xlsx`);
+  };
   /* Форматируем ISO-дату в короткое "15.08". Если даты нет — пусто. */
   const formatDate = (iso) => {
     if (!iso) return "";
@@ -360,9 +411,12 @@ export default function WeddingGuests() {
         </div>
       </div>
 
-      {/* КНОПКА ДОБАВИТЬ */}
+      {/* КНОПКИ: добавить + экспорт */}
       <button style={S.addBtn} onClick={openNew}>
         + {t.addGuest}
+      </button>
+      <button style={S.exportBtn} onClick={handleExport}>
+        ⬇ {t.exportExcel}
       </button>
 
       {/* СПИСОК ГОСТЕЙ */}
@@ -663,8 +717,14 @@ const S = {
   addBtn: {
     width: "100%", padding: "15px", borderRadius: 14, border: "none",
     background: `linear-gradient(135deg, ${WINE}, ${WINE_DARK})`, color: "#fff",
-    fontSize: 17, fontWeight: 600, cursor: "pointer", marginBottom: 20,
+    fontSize: 17, fontWeight: 600, cursor: "pointer", marginBottom: 10,
     boxShadow: "0 4px 14px rgba(124,45,58,0.3)", fontFamily: "inherit",
+  },
+  exportBtn: {
+    width: "100%", padding: "13px", borderRadius: 14,
+    border: `1px solid ${WINE}`, background: "#fff", color: WINE,
+    fontSize: 15, fontWeight: 600, cursor: "pointer", marginBottom: 20,
+    fontFamily: "inherit",
   },
 
   list: { display: "flex", flexDirection: "column", gap: 12 },
